@@ -159,9 +159,9 @@ struct CameraView: View {
         }
         .background(Color.black).foregroundStyle(.white).tint(accent)
         .preferredColorScheme(.dark)
-        .task { await model.start() }
+        .task { await model.start(); await recentAd.start() }
         .onChange(of: scenePhase) { _,phase in
-            if phase == .active { Task { await model.start() } }
+            if phase == .active { Task { await model.start(); await recentAd.start() } }
             else if phase == .background { model.stop() }
         }
         .onChange(of: pickerItem) { _,item in

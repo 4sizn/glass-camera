@@ -1,4 +1,6 @@
+import AppTrackingTransparency
 import GoogleMobileAds
+import UIKit
 
 /// Shows a full-screen AdMob ad before the recent capture sheet, when one is loaded.
 @MainActor final class RecentCaptureAd: NSObject, FullScreenContentDelegate {
@@ -10,11 +12,22 @@ import GoogleMobileAds
     private let enabled = !ProcessInfo.processInfo.arguments.contains("--no-ads")
     private var ad: InterstitialAd?
     private var onDismiss: (() -> Void)?
+    private var started = false
+    private var asking = false
 
-    override init() {
-        super.init()
-        guard enabled else { return }
-        MobileAds.shared.start()
+    /// Asks for tracking consent, then starts AdMob. Call on every activation: the prompt only
+    /// shows while the app is active, so a call made during the camera alert retries later.
+    func start() async {
+        guard enabled, !asking else { return }
+        if ATTrackingManager.trackingAuthorizationStatus == .notDetermined,
+           UIApplication.shared.applicationState == .active {
+            asking = true
+            _ = await ATTrackingManager.requestTrackingAuthorization()
+            asking = false
+        }
+        guard !started else { return }
+        started = true
+        MobileAds.shared.start(completionHandler: nil)
         load()
     }
 
