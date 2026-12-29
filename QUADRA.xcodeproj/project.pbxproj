@@ -154,6 +154,24 @@
 			<key>fileRef</key>
 			<string>646FCB0B8AD27A334D621C35</string>
 		</dict>
+		<key>2533D9D1288AA31CC464F3F2</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>text</string>
+			<key>path</key>
+			<string>QuadraCamera/Resources/PrivacyInfo.xcprivacy</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
+		<key>D733DF0AAFACF311FA9EA6FD</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>2533D9D1288AA31CC464F3F2</string>
+		</dict>
 		<key>0CE69E01412C1140CB5378B8</key>
 		<dict>
 			<key>isa</key>
@@ -377,6 +395,7 @@
 				<string>3969804A9C688D7D211E6D70</string>
 				<string>DB745CC97ACCF71AA5220D53</string>
 				<string>646FCB0B8AD27A334D621C35</string>
+				<string>2533D9D1288AA31CC464F3F2</string>
 				<string>0CE69E01412C1140CB5378B8</string>
 				<string>F20BE1EE62C2F6C823D012FB</string>
 				<string>EA9356E480FFC3FDE00C86FE</string>
@@ -406,6 +425,29 @@
 				<string>13.10.0</string>
 			</dict>
 		</dict>
+		<key>A692DA5D04F96B0BF1B89735</key>
+		<dict>
+			<key>isa</key>
+			<string>XCRemoteSwiftPackageReference</string>
+			<key>repositoryURL</key>
+			<string>https://github.com/googleads/swift-package-manager-google-user-messaging-platform.git</string>
+			<key>requirement</key>
+			<dict>
+				<key>kind</key>
+				<string>upToNextMajorVersion</string>
+				<key>minimumVersion</key>
+				<string>3.1.0</string>
+			</dict>
+		</dict>
+		<key>D312FF214A45D30DFB15E108</key>
+		<dict>
+			<key>isa</key>
+			<string>XCSwiftPackageProductDependency</string>
+			<key>package</key>
+			<string>A692DA5D04F96B0BF1B89735</string>
+			<key>productName</key>
+			<string>GoogleUserMessagingPlatform</string>
+		</dict>
 		<key>231555870DFF966DADDEBDD3</key>
 		<dict>
 			<key>isa</key>
@@ -422,6 +464,13 @@
 			<key>productRef</key>
 			<string>231555870DFF966DADDEBDD3</string>
 		</dict>
+		<key>53C6923C3B4DD20DAE657B12</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>productRef</key>
+			<string>D312FF214A45D30DFB15E108</string>
+		</dict>
 		<key>7561BFB015D8F536760CB671</key>
 		<dict>
 			<key>isa</key>
@@ -431,6 +480,7 @@
 			<key>files</key>
 			<array>
 				<string>B495E37B208EFCE9E568514E</string>
+				<string>53C6923C3B4DD20DAE657B12</string>
 			</array>
 			<key>runOnlyForDeploymentPostprocessing</key>
 			<integer>0</integer>
@@ -463,6 +513,7 @@
 			<key>files</key>
 			<array>
 				<string>0FE769CA6BF7EFF2C6AD14E3</string>
+				<string>D733DF0AAFACF311FA9EA6FD</string>
 				<string>69EB209181141D93326D65A6</string>
 				<string>CB582DCC56BE2E9DF764259D</string>
 				<string>7F9A356832792F22B36AEF6F</string>
@@ -596,6 +647,7 @@
 			<key>packageProductDependencies</key>
 			<array>
 				<string>231555870DFF966DADDEBDD3</string>
+				<string>D312FF214A45D30DFB15E108</string>
 			</array>
 			<key>productName</key>
 			<string>QUADRA</string>
@@ -837,6 +889,7 @@
 			<key>packageReferences</key>
 			<array>
 				<string>7704EA0F0097B48D9CF7B807</string>
+				<string>A692DA5D04F96B0BF1B89735</string>
 			</array>
 			<key>productRefGroup</key>
 			<string>FBDC4F23F93125BBEEAE800C</string>

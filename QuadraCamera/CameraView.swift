@@ -81,6 +81,7 @@ struct CameraView: View {
     @State private var showPhoto = false
     @State private var recentAd = RecentCaptureAd()
     @State private var showInfo = false
+    @State private var privacyOptionsFailed = false
     @State private var pickerItem: PhotosPickerItem?
     @State private var focusPoint: CGPoint?
     private let accent = Color(red: 0.87, green: 0.95, blue: 0.65)
@@ -159,9 +160,9 @@ struct CameraView: View {
         }
         .background(Color.black).foregroundStyle(.white).tint(accent)
         .preferredColorScheme(.dark)
-        .task { await model.start(); await recentAd.start() }
+        .task { await start() }
         .onChange(of: scenePhase) { _,phase in
-            if phase == .active { Task { await model.start(); await recentAd.start() } }
+            if phase == .active { Task { await start() } }
             else if phase == .background { model.stop() }
         }
         .onChange(of: pickerItem) { _,item in
@@ -176,6 +177,11 @@ struct CameraView: View {
         } message: { Text(model.errorMessage ?? "") }
         .sheet(isPresented: $showPhoto) { recentPhoto }
         .sheet(isPresented: $showInfo) { info }
+    }
+
+    private func start() async {
+        await model.start()
+        await recentAd.start { model.isRecording || model.isPreparingRecording || model.isSaving }
     }
 
     private var header: some View {
@@ -350,6 +356,13 @@ struct CameraView: View {
                     Text("실물 사진의 질감을 목표로 개발 중인 프로토타입입니다. 조명 반사는 가상 실내 조명이며 실물과의 일치는 아직 검증하지 않았습니다.")
                     Text("사진은 기기 안에서 처리합니다.")
                 }
+                if recentAd.offersPrivacyOptions {
+                    Section("광고") {
+                        Button("광고 개인정보 옵션") {
+                            Task { privacyOptionsFailed = !(await recentAd.showPrivacyOptions()) }
+                        }.accessibilityIdentifier("ad-privacy-options")
+                    }
+                }
                 Section("샘플 사진 출처") {
                     Text("치와와 사진은 사용자가 효과 비교를 위해 제공한 이미지입니다.")
                     Text("Orange Tabby Cat sitting on a couch · LauraDelga · CC BY 4.0. 미리보기에서 자르기와 유리 효과 적용.")
@@ -358,6 +371,9 @@ struct CameraView: View {
                 }
             }.navigationTitle("유리 너머의 시선").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("닫기") { showInfo = false } } }
+                .alert("확인해 주세요",isPresented: $privacyOptionsFailed) {
+                    Button("확인",role: .cancel) {}
+                } message: { Text("광고 개인정보 옵션을 열지 못했습니다. 네트워크 연결을 확인하고 다시 시도해 주세요.") }
         }.preferredColorScheme(.dark)
     }
 }

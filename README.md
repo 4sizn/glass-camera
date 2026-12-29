@@ -1,6 +1,6 @@
 # QUADRA Glass Camera
 
-iOS 17+ native camera app. Open [QUADRA.xcodeproj](QUADRA.xcodeproj) in Xcode, choose a signing team and an iPhone, then Run. No package dependencies. Camera and images stay on device.
+iOS 17+ native camera app. Open [QUADRA.xcodeproj](QUADRA.xcodeproj) in Xcode, choose a signing team and an iPhone, then Run. Swift packages: Google Mobile Ads (one interstitial before the recent capture sheet) and Google User Messaging Platform (ad consent). Camera and images stay on device.
 
 The supplied cat and dog photos are the visual targets; `sample-dog.jpg` is the user's exact Chihuahua input. The implementation is a **prototype**, not a claim that every animal, distance and lighting condition matches the target. The original PRD is preserved in `docs/`; Android and the PRD's calibrated-release gates are not implemented by this iOS build.
 
@@ -45,6 +45,12 @@ xcodebuild -project QUADRA.xcodeproj -scheme QUADRA \
 ```
 
 `Tools/make_project.py` regenerates the checked-in Xcode project with the Python standard library. The Metal source is bundled and compiled once at renderer initialization; material adjustment never recompiles it.
+
+## Ads and consent
+
+At launch, beside the camera and after its permission alert: Google UMP consent check, consent form where required, App Tracking Transparency, then the first ad load. Each network step has 10 seconds; an error or a missing answer means no ad until the next launch. Where Google requires it, the info sheet offers "광고 개인정보 옵션" to change the choice.
+
+Debug builds use Google's test ad unit and accept `--no-ads`, `--consent-reset`, `--consent-eea`, `--consent-other` and `--consent-silent` (the consent check never answers).
 
 ## Current limits
 

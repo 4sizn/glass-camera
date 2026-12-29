@@ -36,6 +36,25 @@ final class QuadraUITests: XCTestCase {
         XCTAssertTrue(app.buttons["pattern-quadra"].isSelected)
     }
 
+    /// A consent check that never answers must not hold up the camera or the recent capture sheet.
+    @MainActor func testSilentConsentCheckBlocksNothing() throws {
+        let app=XCUIApplication()
+        app.launchArguments=["--sample","--consent-reset","--consent-silent"]
+        app.launch()
+        XCTAssertTrue(app.buttons["shutter"].waitForExistence(timeout: 15))
+        app.buttons["shutter"].tap()
+        let photos=XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons
+            .matching(NSPredicate(format: "label IN %@",["Allow","허용"])).firstMatch
+        if photos.waitForExistence(timeout: 10) { photos.tap() } // only on a fresh install
+        XCTAssertTrue(app.staticTexts["사진 앱에 저장했어요"].waitForExistence(timeout: 30))
+        for _ in 0..<2 {
+            app.buttons["recent-capture"].tap()
+            XCTAssertTrue(app.navigationBars["최근 촬영"].waitForExistence(timeout: 5))
+            app.buttons["닫기"].tap()
+            sleep(11) // past the time limit: still no ad
+        }
+    }
+
     @MainActor func testVideo01RecordingAndPlayback() throws {
         #if targetEnvironment(simulator)
         throw XCTSkip("Requires the attached camera and microphone")
