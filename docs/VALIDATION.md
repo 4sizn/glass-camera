@@ -146,4 +146,10 @@ Optimized build with Google's test ad unit, installed fresh. Passed: live camera
 - Peak memory during captures: 619 MB (five captures, validation mode).
 - Fixed: the recent capture was lost after every app update because the saved absolute path pointed to the old container. The app now looks the file up by name; it was still available after a reinstall.
 
-**Not tested: video recording.** The microphone prompt had not been answered, so `testVideo01` and `testVideo02` were not run on this version. Heat, battery and long sessions are also untested.
+Video recording was tested later the same day, after the owner allowed the microphone. `testVideo01` (rear camera, live glass changes, playback) and `testVideo02` (front camera, finished by leaving the app) pass. Five recordings, all 1080×1440 with a non-silent audio track (RMS −21 to −26 dBFS) and audio/video ends within 14 ms:
+
+- Four recordings of 5–20 s: 30.00 fps, longest frame gap 35 ms.
+- The first, 4.4 s: 29.1 fps with three gaps of up to 67 ms.
+- Peak memory during a 20 s recording: 214 MB (one measured run).
+
+Heat, battery and long recordings are untested.
