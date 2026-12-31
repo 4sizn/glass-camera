@@ -129,8 +129,11 @@ final class PreviewStore: @unchecked Sendable {
             self.cameraMessage = message
             if message != nil { self.recordingTask?.cancel(); self.finishRecording() }
         } }
-        if let path = UserDefaults.standard.string(forKey: "last-photo"), FileManager.default.fileExists(atPath: path) {
-            lastPhoto = URL(fileURLWithPath: path)
+        // An app update moves the container, so only the file name of the saved path stays valid.
+        if let name = UserDefaults.standard.string(forKey: "last-photo").map({ URL(fileURLWithPath: $0).lastPathComponent }),
+           case let file = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent(name),
+           FileManager.default.fileExists(atPath: file.path) {
+            lastPhoto = file
             lastThumbnail = Self.thumbnail(lastPhoto!)
             if lastPhoto?.pathExtension == "mp4", let lastPhoto {
                 Task { self.lastThumbnail = await Self.videoThumbnail(lastPhoto) }

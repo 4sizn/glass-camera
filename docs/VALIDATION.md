@@ -135,3 +135,15 @@ All checks below ran on simulators (iOS 26.5) and a shared, busy M2 Pro Mac. **N
 - `Tools/check_strings.py`: 92 strings translated. English and Japanese have not had a native review.
 
 Not adopted: faster photo prioritization and overlapping captures (they can change image quality and need a device), a precompiled Metal library (the Metal toolchain is not installed on the build Mac), and one shared render for preview and recording (needs device timing).
+
+### Physical iPhone check (iPhone 15 Pro, iOS 27.3.1, same day)
+
+Optimized build with Google's test ad unit, installed fresh. Passed: live camera with 12 MP capture, sample to live to front camera, six front/rear switches, sample controls and save, patterns, silent consent check, and the test interstitial before the recent capture sheet.
+
+- Still render at 3024×4032: median 0.105 s over 16 captures; 0.188 s for the first, which compiles the shader.
+- Shutter lock on live 12 MP captures (10 shots): median 1.06 s after the tap returns, 0.80–1.20 s. This includes the camera's own `quality` processing.
+- Live preview: 29–30 fps, 9% GPU utilization over 10 s (Core Animation FPS instrument).
+- Peak memory during captures: 619 MB (five captures, validation mode).
+- Fixed: the recent capture was lost after every app update because the saved absolute path pointed to the old container. The app now looks the file up by name; it was still available after a reinstall.
+
+**Not tested: video recording.** The microphone prompt had not been answered, so `testVideo01` and `testVideo02` were not run on this version. Heat, battery and long sessions are also untested.
