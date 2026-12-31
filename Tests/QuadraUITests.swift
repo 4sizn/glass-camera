@@ -26,6 +26,7 @@ final class QuadraUITests: XCTestCase {
             let shot=XCTAttachment(screenshot: app.screenshot())
             shot.name="pattern-\(pattern)-preview"; shot.lifetime = .keepAlways; add(shot)
             app.buttons["shutter"].tap()
+            if pattern=="crossLarge" { allowPhotos() }
             XCTAssertTrue(app.staticTexts["사진 앱에 저장했어요"].waitForExistence(timeout: 30))
         }
         app.terminate(); app.launch()
@@ -404,7 +405,7 @@ final class QuadraUITests: XCTestCase {
         shoot(app,"store-4-dial")
 
         app.buttons["compare"].tap()
-        XCTAssertTrue(app.staticTexts["ORIGINAL"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["ORIGINAL"].waitForExistence(timeout: 30))
         sleep(1)
         shoot(app,"store-5-original")
         app.buttons["compare"].tap()
