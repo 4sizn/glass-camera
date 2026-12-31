@@ -9,6 +9,5 @@ The sample photo and derived sample renders retain this CC BY 4.0 attribution.
 User-supplied reference in docs/reference.png is a visual development reference,
 not an app sample, shader input, or evidence of a rendered result.
 
-sample-dog.jpg is the user's supplied images.jpeg. It is included in this local
-development build solely as the requested renderer regression input. Do not
-publish/distribute that fixture without separately confirming its rights.
+sample-dog.jpg is the user's supplied images.jpeg.
+2026-12-31 소유자가 사용 권리를 확인함
