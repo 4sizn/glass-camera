@@ -379,40 +379,57 @@ final class QuadraUITests: XCTestCase {
         add(attachment)
     }
 
-    // App Store marketing captures. Sample mode keeps the simulator free of camera
-    // hardware and permission dialogs; each stop is attached as store-N-<name>.
+    /// App Store pictures in each language, attached as store-<language>-N-<name>.
+    /// The licensed cat sample plays as the camera.
     @MainActor func testAppStoreScreenshots() throws {
-        let app=XCUIApplication()
-        app.launchArguments=["--no-ads","--sample"]+korean
-        app.launch()
-        XCTAssertTrue(app.buttons["reset-controls"].waitForExistence(timeout: 30))
-        app.buttons["reset-controls"].tap()
-        sleep(2)
-        shoot(app,"store-1-quadra")
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("Uses the simulated camera")
+        #else
+        for language in ["ko","en","ja"] {
+            let app=XCUIApplication()
+            app.launchArguments=["--no-ads","--simulated-camera","-AppleLanguages","(\(language))"]
+            app.launch()
+            let shutter=app.buttons["shutter"]
+            XCTAssertTrue(app.staticTexts["LIVE"].waitForExistence(timeout: 30))
+            app.buttons["reset-controls"].tap()
+            if language=="ko" { // fills the recent capture button; the relaunch clears the saved message
+                shutter.tap(); allowPhotos(); sleep(4)
+                app.terminate(); app.launch()
+                XCTAssertTrue(app.staticTexts["LIVE"].waitForExistence(timeout: 30))
+            }
+            sleep(4)
+            shoot(app,"store-\(language)-1-quadra")
 
-        app.buttons["pattern-diamond"].tap()
-        sleep(2)
-        shoot(app,"store-2-diamond")
+            app.buttons["compare"].tap()
+            XCTAssertTrue(app.staticTexts["ORIGINAL"].waitForExistence(timeout: 30))
+            sleep(1)
+            shoot(app,"store-\(language)-2-original")
+            app.buttons["compare"].tap()
 
-        app.buttons["pattern-crossLarge"].tap()
-        sleep(2)
-        shoot(app,"store-3-cross")
+            app.buttons["pattern-diamond"].tap()
+            sleep(1)
+            shoot(app,"store-\(language)-3-diamond")
 
-        app.buttons["pattern-quadra"].tap()
-        app.buttons["control-relief"].tap()
-        dragDial(in: app,toRight: true)
-        sleep(2)
-        shoot(app,"store-4-dial")
+            app.buttons["pattern-crossLarge"].tap()
+            app.buttons["control-roundness"].tap()
+            dragDial(in: app,toRight: true)
+            sleep(1)
+            shoot(app,"store-\(language)-4-scale")
 
-        app.buttons["compare"].tap()
-        XCTAssertTrue(app.staticTexts["ORIGINAL"].waitForExistence(timeout: 30))
-        sleep(1)
-        shoot(app,"store-5-original")
-        app.buttons["compare"].tap()
-
-        app.buttons["mode-video"].tap()
-        sleep(2)
-        shoot(app,"store-6-video")
+            app.buttons["reset-controls"].tap()
+            app.buttons["pattern-diamond"].tap()
+            app.buttons["mode-video"].tap()
+            sleep(1)
+            shoot(app,"store-\(language)-5-video")
+            shutter.tap()
+            expectation(for: NSPredicate(format: "enabled == false"),evaluatedWith: app.buttons["mode-photo"])
+            waitForExpectations(timeout: 60)
+            sleep(4)
+            shoot(app,"store-\(language)-6-recording")
+            app.buttons["reset-controls"].tap()
+            app.terminate()
+        }
+        #endif
     }
 
     @MainActor private func shoot(_ app: XCUIApplication,_ name: String) {
