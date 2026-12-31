@@ -1,2 +1,5 @@
 "CFBundleDisplayName" = "Yuri Camera";
+"NSCameraUsageDescription" = "Shows the camera view through patterned glass and takes photos and videos.";
+"NSMicrophoneUsageDescription" = "Records the sound around you when you record a video.";
+"NSPhotoLibraryAddUsageDescription" = "Saves the photos and videos you take to your photo library.";
 "NSUserTrackingUsageDescription" = "Used to show ads that are more relevant to you. Every feature works even if you decline.";

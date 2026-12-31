@@ -59,7 +59,7 @@ dependency=obj("test-dependency",isa="PBXTargetDependency",target=app,targetProx
 test_phase=obj("test-sources",isa="PBXSourcesBuildPhase",buildActionMask=2147483647,files=test_builds,runOnlyForDeploymentPostprocessing=0)
 test_settings=dict(common,PRODUCT_BUNDLE_IDENTIFIER="com.lotus.quadraglass.uitests",PRODUCT_NAME="QuadraUITests",GENERATE_INFOPLIST_FILE="YES",TEST_TARGET_NAME="QUADRA",DEVELOPMENT_TEAM="VN497S6KK3")
 tests=obj("tests-target",isa="PBXNativeTarget",buildConfigurationList=configs("tests",test_settings),buildPhases=[test_phase],buildRules=[],dependencies=[dependency],name="QuadraUITests",productName="QuadraUITests",productReference=tests_product,productType="com.apple.product-type.bundle.ui-testing")
-obj("project",isa="PBXProject",attributes={"LastUpgradeCheck":"2600","TargetAttributes":{app:{"CreatedOnToolsVersion":"26.0"},tests:{"CreatedOnToolsVersion":"26.0","TestTargetID":app}}},buildConfigurationList=configs("project",{}),compatibilityVersion="Xcode 14.0",developmentRegion="ko",knownRegions=["ko","en","Base"],mainGroup=group,packageReferences=[package,ump_package],productRefGroup=products,projectDirPath="",projectRoot="",targets=[app,tests])
+obj("project",isa="PBXProject",attributes={"LastUpgradeCheck":"2600","TargetAttributes":{app:{"CreatedOnToolsVersion":"26.0"},tests:{"CreatedOnToolsVersion":"26.0","TestTargetID":app}}},buildConfigurationList=configs("project",{}),compatibilityVersion="Xcode 14.0",developmentRegion="en",knownRegions=["en","ja","ko","Base"],mainGroup=group,packageReferences=[package,ump_package],productRefGroup=products,projectDirPath="",projectRoot="",targets=[app,tests])
 directory=ROOT/"QUADRA.xcodeproj"
 directory.mkdir(exist_ok=True)
 with (directory/"project.pbxproj").open("wb") as f:
