@@ -7,9 +7,9 @@ enum GlassPattern: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var name: String {
         switch self {
-        case .quadra: "쿼드라"
-        case .crossLarge: "Cross Large"
-        case .diamond: "다이아몬드"
+        case .quadra: String(localized: "쿼드라")
+        case .crossLarge: String(localized: "Cross Large")
+        case .diamond: String(localized: "다이아몬드")
         }
     }
     var shaderID: UInt32 {
@@ -24,6 +24,8 @@ struct GlassControl: Codable, Identifiable {
     let min: Double
     let max: Double
     let step: Double
+    /// `name` belongs to the material hash, so translate only for display.
+    var title: String { String(localized: String.LocalizationValue(name)) }
 }
 
 struct GlassMaterial: Codable {
@@ -74,7 +76,7 @@ struct GlassMaterial: Codable {
             guard value.isFinite, control.min.isFinite, control.max.isFinite,
                   control.step.isFinite, control.step > 0, control.min <= control.max,
                   (control.min...control.max).contains(value) else {
-                throw GlassError.message("\(control.name) 값을 확인해 주세요.")
+                throw GlassError.message("\(control.title) 값을 확인해 주세요.")
             }
         }
     }
@@ -126,7 +128,7 @@ struct GlassMaterial: Codable {
 }
 
 // Keep aligned with GlassUniforms in Quadra.metal (five 16-byte vectors).
-struct GlassUniforms {
+struct GlassUniforms: Equatable {
     var optical: SIMD4<Float>
     var surface: SIMD4<Float>
     var scene: SIMD4<Float>
@@ -135,8 +137,9 @@ struct GlassUniforms {
 }
 
 enum GlassError: LocalizedError {
-    case message(String)
+    /// A Korean key, translated when shown.
+    case message(String.LocalizationValue)
     var errorDescription: String? {
-        switch self { case .message(let text): text }
+        switch self { case .message(let text): String(localized: text) }
     }
 }

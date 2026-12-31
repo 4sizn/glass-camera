@@ -25,10 +25,10 @@ final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
         super.init()
         observers.append(NotificationCenter.default.addObserver(forName: .AVCaptureSessionRuntimeError, object: session, queue: nil) { [weak self] note in
             let error = note.userInfo?[AVCaptureSessionErrorKey] as? Error
-            self?.onStatus?(error?.localizedDescription ?? "카메라를 다시 시작해 주세요.")
+            self?.onStatus?(error?.localizedDescription ?? String(localized: "카메라를 다시 시작해 주세요."))
         })
         observers.append(NotificationCenter.default.addObserver(forName: .AVCaptureSessionWasInterrupted, object: session, queue: nil) { [weak self] _ in
-            self?.onStatus?("다른 앱에서 카메라를 사용 중입니다. 잠시 후 다시 시작해 주세요.")
+            self?.onStatus?(String(localized: "다른 앱에서 카메라를 사용 중입니다. 잠시 후 다시 시작해 주세요."))
         })
         observers.append(NotificationCenter.default.addObserver(forName: .AVCaptureSessionInterruptionEnded, object: session, queue: nil) { [weak self] _ in
             self?.start()
@@ -36,7 +36,31 @@ final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     }
     deinit { observers.forEach(NotificationCenter.default.removeObserver) }
 
+    /// UI tests: the simulator has no camera, so `--simulated-camera` plays the cat sample as one.
+    static let isSimulated: Bool = {
+        #if DEBUG && targetEnvironment(simulator)
+        ProcessInfo.processInfo.arguments.contains("--simulated-camera")
+        #else
+        false
+        #endif
+    }()
+    private var simulation: DispatchSourceTimer?
+    private static func simulatedImage() -> CIImage? {
+        // Decoded once, like a camera buffer, instead of once per frame.
+        Bundle.main.url(forResource: "sample-cat", withExtension: "jpg").flatMap { CIImage(contentsOf: $0) }
+            .flatMap { CIContext().createCGImage($0, from: $0.extent) }.map { CIImage(cgImage: $0) }
+    }
+    private func simulate() {
+        guard simulation == nil, let image = Self.simulatedImage() else { return }
+        let timer = DispatchSource.makeTimerSource(queue: frameQueue)
+        timer.schedule(deadline: .now(), repeating: 1.0/30.0)
+        timer.setEventHandler { [weak self] in self?.onFrame?(image, 0.7, CMClockGetTime(CMClockGetHostTimeClock())) }
+        simulation = timer
+        timer.resume()
+    }
+
     func start() {
+        if Self.isSimulated { cameraQueue.async { [weak self] in self?.simulate(); self?.onStatus?(nil) }; return }
         cameraQueue.async { [weak self] in
             guard let self else { return }
             do {
@@ -48,10 +72,14 @@ final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     }
 
     func stop() {
-        cameraQueue.async { [weak self] in self?.session.stopRunning() }
+        cameraQueue.async { [weak self] in
+            self?.simulation?.cancel(); self?.simulation = nil
+            self?.session.stopRunning()
+        }
     }
 
     func setMicrophone(enabled: Bool) async throws {
+        if Self.isSimulated { return }
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void,Error>) in
             cameraQueue.async {
                 self.session.beginConfiguration()
@@ -167,6 +195,7 @@ final class CameraEngine: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate
     }
 
     func capture(_ completion: @escaping (Result<CIImage, Error>) -> Void) {
+        if Self.isSimulated, let image = Self.simulatedImage() { completion(.success(image)); return }
         cameraQueue.async { [weak self] in
             guard let self, configured, session.isRunning, photoCompletion == nil else {
                 completion(.failure(GlassError.message("카메라가 준비되지 않았습니다.")))

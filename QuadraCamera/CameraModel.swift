@@ -26,11 +26,13 @@ final class PreviewStore: @unchecked Sendable {
     private var original = false
     private var submitted: RenderSnapshot?
     private var acceptsCamera = true
+    private var revision = 0
     init(material: GlassMaterial) { self.material = material }
     @discardableResult func setFrame(_ image: CIImage, fov: Float, camera: Bool = false, aspect: Float = 0.75) -> Bool {
         lock.lock(); defer { lock.unlock() }
         if camera && !acceptsCamera { return false }
         frame = PreviewFrame(image: image, tangentHalfFOV: fov, aspect: aspect)
+        revision += 1
         return true
     }
     func setCameraEnabled(_ enabled: Bool) {
@@ -39,7 +41,11 @@ final class PreviewStore: @unchecked Sendable {
     func update(_ material: GlassMaterial, original: Bool) {
         lock.lock(); defer { lock.unlock() }
         self.material = material; self.original = original
+        revision += 1
     }
+    /// Changes whenever the next preview frame would look different.
+    var currentRevision: Int { lock.lock(); defer { lock.unlock() }; return revision }
+    func redraw() { lock.lock(); defer { lock.unlock() }; revision += 1 }
     func pending() -> (RenderSnapshot, Bool)? {
         lock.lock(); defer { lock.unlock() }
         guard let frame else { return nil }
@@ -66,6 +72,10 @@ final class PreviewStore: @unchecked Sendable {
     var isImported = false
     var previewAspect: CGFloat = 0.75
     var isSaving = false
+    /// Files that are already safe on the device and are being added to Photos. Never locks the shutter.
+    private(set) var photosAdditions = 0
+    private(set) var shutterCount = 0
+    var isBusy: Bool { isRecording || isPreparingRecording || isSaving || photosAdditions > 0 }
     var captureMode: CaptureMode = .photo
     var isPreparingRecording = false
     var isRecording = false
@@ -78,7 +88,8 @@ final class PreviewStore: @unchecked Sendable {
     private var persistTask: Task<Void, Never>?
     private var recordingTask: Task<Void, Never>?
     private let recorder: VideoRecorder
-    private let renderQueue = DispatchQueue(label: "quadra.capture", qos: .userInitiated)
+    // .workItem: a finished shot gives its large buffers back before the next one.
+    private let renderQueue = DispatchQueue(label: "quadra.capture", qos: .userInitiated, autoreleaseFrequency: .workItem)
     private let shaderURL: URL
     private var didApplyLaunchMode = false
 
@@ -133,6 +144,10 @@ final class PreviewStore: @unchecked Sendable {
             if ProcessInfo.processInfo.arguments.contains("--sample") { loadSample(); return }
         }
         #if targetEnvironment(simulator)
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--camera-denied") { if !isSample && !isImported { showCameraDenied() }; return }
+        if CameraEngine.isSimulated { if !isSample && !isImported { cameraMessage = nil; engine.start() }; return }
+        #endif
         loadSample()
         #else
         guard !isImported && !isSample else { return }
@@ -140,8 +155,12 @@ final class PreviewStore: @unchecked Sendable {
         var allowed = status == .authorized
         if status == .notDetermined { allowed = await AVCaptureDevice.requestAccess(for: .video) }
         if allowed { cameraMessage = nil; engine.start() }
-        else { cameraMessage = "카메라 권한이 필요합니다. 설정에서 카메라 접근을 허용해 주세요." }
+        else { showCameraDenied() }
         #endif
+    }
+
+    private func showCameraDenied() {
+        cameraMessage = String(localized: "카메라 권한이 필요합니다. 설정에서 카메라 접근을 허용해 주세요.")
     }
 
     func stop() {
@@ -168,7 +187,8 @@ final class PreviewStore: @unchecked Sendable {
         recordingTask=Task {
             do {
                 var allowed=AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
-                if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
+                if CameraEngine.isSimulated { allowed=false }
+                else if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined {
                     allowed=await AVCaptureDevice.requestAccess(for: .audio)
                 }
                 try Task.checkCancellation()
@@ -233,7 +253,7 @@ final class PreviewStore: @unchecked Sendable {
         guard !isRecording && !isPreparingRecording else { return }
         captureMode = .photo
         guard let image = CIImage(data: data, options: [.applyOrientationProperty: true]) else {
-            errorMessage = "선택한 사진을 읽지 못했습니다."; return
+            errorMessage = String(localized: "선택한 사진을 읽지 못했습니다."); return
         }
         engine.stop()
         store.setCameraEnabled(false)
@@ -291,7 +311,7 @@ final class PreviewStore: @unchecked Sendable {
 
     func capture() {
         guard !isSaving && !isRecording && !isPreparingRecording, let snapshot = store.captureSnapshot() else { return }
-        isSaving = true; notice = nil
+        isSaving = true; notice = nil; shutterCount += 1
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         if isSample || isImported { renderAndSave(snapshot.frame, snapshot: snapshot) }
         else {
@@ -346,7 +366,7 @@ final class PreviewStore: @unchecked Sendable {
                     UserDefaults.standard.set(file.path, forKey: "last-photo")
                     #if DEBUG
                     if validation {
-                        self.isSaving = false; self.notice = "검증 사진 저장 완료"
+                        self.isSaving = false; self.notice = String(localized: "검증 사진 저장 완료")
                         return
                     }
                     #endif
@@ -358,11 +378,14 @@ final class PreviewStore: @unchecked Sendable {
         }
     }
 
+    /// Call once the file is complete on the device: the next shot does not wait for Photos.
     private func saveToPhotos(_ url: URL) async {
+        isSaving = false
+        photosAdditions += 1
+        defer { photosAdditions -= 1 }
         let permission = await PHPhotoLibrary.requestAuthorization(for: .addOnly)
         guard permission == .authorized || permission == .limited else {
-            isSaving = false
-            errorMessage = "사진 추가 권한이 필요합니다. 설정에서 사진 접근을 허용해 주세요."
+            errorMessage = String(localized: "사진 추가 권한이 필요합니다. 설정에서 사진 접근을 허용해 주세요.")
             return
         }
         do {
@@ -370,10 +393,9 @@ final class PreviewStore: @unchecked Sendable {
                 let request = PHAssetCreationRequest.forAsset()
                 request.addResource(with: url.pathExtension == "mp4" ? .video : .photo, fileURL: url, options: nil)
             }
-            isSaving = false
-            notice = url.pathExtension == "mp4" ? "동영상을 사진 앱에 저장했어요" : "사진 앱에 저장했어요"
+            notice = url.pathExtension == "mp4" ? String(localized: "동영상을 사진 앱에 저장했어요") : String(localized: "사진 앱에 저장했어요")
             UIAccessibility.post(notification: .announcement, argument: notice)
-        } catch { isSaving = false; errorMessage = "저장 실패: \(error.localizedDescription)" }
+        } catch { errorMessage = String(localized: "저장 실패: \(error.localizedDescription)") }
     }
 
     private static func thumbnail(_ url: URL) -> UIImage? {

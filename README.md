@@ -7,14 +7,15 @@ The supplied cat and dog photos are the visual targets; `sample-dog.jpg` is the 
 ## Implemented
 
 - AVFoundation live camera, front/back switch, tap to focus, permission/error states and foreground recovery.
-- Photo/video mode, filtered 1080×1440 H.264 MP4 recording targeting 30 fps, microphone AAC audio when permitted, elapsed timer and stop button. Dial changes are recorded live. Backgrounding/interruption finishes the current video; local completion precedes Photos insertion. Recent videos support playback, sharing and save retry.
+- Photo/video mode, filtered 1080×1440 H.264 MP4 recording targeting 30 fps, microphone AAC audio when permitted, elapsed timer and stop button. Dial changes are recorded live. Backgrounding/interruption finishes the current video; local completion precedes Photos insertion. Recent videos support playback.
 - One Metal implementation for preview and original-resolution still export. Preview uses at most one in-flight GPU command; geometry is cached between material changes.
 - Continuous tensor-product glass height field with rounded joins, analytic normals, air → glass → air Snell refraction, exact dielectric Fresnel and a synthetic camera-side lighting preset. No averaged-color mosaic, drawn black grid, facial masks, or generated replacement animals.
 - Shared slopes across cell joins and anisotropic mip filtering reduce pinched seams and aliasing while preserving broad facets and uncompressed detail.
 - Three patterns below the preview: Quadra, Cross Large (regular broad crossed ribs) and Diamond (diagonal facets). Selection persists and applies to preview, captured photos and live video, including switches during recording. Pattern changes retain the dial settings; full reset restores Quadra.
-- A semicircular drag dial below the preview, with primary tabs ordered by visible effect: cell size (initial selection), relief, roundness, thickness. Original comparison sits alongside; additional edge/reflection/lighting tabs scroll horizontally. Full reset and persisted overrides; no adjustment popup over the subject.
+- One sliding scale below the preview for all seven controls: cell size (initial selection), relief, roundness, thickness, edge relief, reflection and light angle. The needle stays in the middle; drag the scale or tap a point on it. Pattern buttons show the real rendered glass and original comparison sits beside them. Full reset and persisted overrides; no adjustment popup over the subject.
+- Korean, English and Japanese text, including permission prompts and accessibility labels. Other device languages see English.
 - Shutter takes the last submitted material snapshot. Subsequent slider changes do not change that photo. JPEG metadata records material/hash/seed, estimated geometry, constant depth and synthetic reflection provenance.
-- Atomic local export before Photos insertion, retained result on Photos failure, retry/share, existing-photo import and a clearly labeled sample.
+- Atomic local export before Photos insertion, retained result on Photos failure, existing-photo import and a clearly labeled sample.
 
 ## Validate
 
@@ -44,7 +45,11 @@ xcodebuild -project QUADRA.xcodeproj -scheme QUADRA \
   -only-testing:QuadraUITests/QuadraUITests/testSampleControlsAndCapture test
 ```
 
-`Tools/make_project.py` regenerates the checked-in Xcode project with the Python standard library. The Metal source is bundled and compiled once at renderer initialization; material adjustment never recompiles it.
+`python3 Tools/check_strings.py` fails when Korean text in the app has no English or Japanese translation, or when a translation is unused.
+
+Debug simulator builds accept `--simulated-camera` (the cat sample as 30 fps camera frames, so capture and recording can be tested) and `--camera-denied`.
+
+`Tools/make_project.py` regenerates the checked-in Xcode project with the Python standard library. The Metal source is bundled and compiled once per launch, shared by the preview, still export and recording; material adjustment never recompiles it.
 
 ## Ads and consent
 

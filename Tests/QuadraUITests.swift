@@ -2,9 +2,12 @@ import XCTest
 import UIKit
 
 final class QuadraUITests: XCTestCase {
+    /// The tests look for the Korean interface text, whatever language the device uses.
+    private let korean=["-AppleLanguages","(ko)","-AppleLocale","ko_KR"]
+
     @MainActor func testPatternsSelectionPersistenceAndCapture() throws {
         let app=XCUIApplication()
-        app.launchArguments=["--no-ads","--sample"]
+        app.launchArguments=["--no-ads","--sample"]+korean
         app.launch()
         XCTAssertTrue(app.buttons["reset-controls"].waitForExistence(timeout: 15))
         app.buttons["reset-controls"].tap()
@@ -16,7 +19,7 @@ final class QuadraUITests: XCTestCase {
             XCTAssertTrue(button.isHittable)
             XCTAssertGreaterThanOrEqual(button.frame.minY,preview.frame.maxY)
             button.tap()
-            XCTAssertTrue(button.isSelected)
+            waitSelected(button)
             XCTAssertEqual(dial(in: app).value as? String,initialValue)
             XCTAssertEqual(preview.frame,frame)
             sleep(1)
@@ -33,13 +36,13 @@ final class QuadraUITests: XCTestCase {
         app.buttons["pattern-crossLarge"].tap()
         XCTAssertTrue(app.staticTexts["YURI"].exists)
         app.buttons["reset-controls"].tap()
-        XCTAssertTrue(app.buttons["pattern-quadra"].isSelected)
+        waitSelected(app.buttons["pattern-quadra"])
     }
 
     /// A consent check that never answers must not hold up the camera or the recent capture sheet.
     @MainActor func testSilentConsentCheckBlocksNothing() throws {
         let app=XCUIApplication()
-        app.launchArguments=["--sample","--consent-reset","--consent-silent"]
+        app.launchArguments=["--sample","--consent-reset","--consent-silent"]+korean
         app.launch()
         XCTAssertTrue(app.buttons["shutter"].waitForExistence(timeout: 15))
         app.buttons["shutter"].tap()
@@ -60,7 +63,7 @@ final class QuadraUITests: XCTestCase {
         throw XCTSkip("Requires the attached camera and microphone")
         #else
         let app=XCUIApplication()
-        app.launchArguments=["--no-ads"]
+        app.launchArguments=["--no-ads"]+korean
         let monitor=addUIInterruptionMonitor(withDescription: "Recording permissions") { alert in
             for title in ["Allow","OK","허용","확인","Allow Adding Photos","사진 추가 허용"] {
                 if alert.buttons[title].exists { alert.buttons[title].tap(); return true }
@@ -79,7 +82,7 @@ final class QuadraUITests: XCTestCase {
         XCTAssertFalse(app.buttons["mode-photo"].isEnabled)
         XCTAssertFalse(app.buttons["전후면 카메라 전환"].isEnabled)
         app.buttons["pattern-crossLarge"].tap()
-        XCTAssertTrue(app.buttons["pattern-crossLarge"].isSelected)
+        waitSelected(app.buttons["pattern-crossLarge"])
         sleep(2)
         app.buttons["control-pitch"].tap()
         dragDial(in: app,toRight: false)
@@ -109,6 +112,7 @@ final class QuadraUITests: XCTestCase {
         throw XCTSkip("Requires the attached camera")
         #else
         let app=XCUIApplication()
+        app.launchArguments=korean
         app.launch()
         XCTAssertTrue(app.buttons["mode-video"].waitForExistence(timeout: 15))
         app.buttons["mode-video"].tap()
@@ -129,6 +133,112 @@ final class QuadraUITests: XCTestCase {
         let result=XCTAttachment(screenshot: app.screenshot())
         result.name="front-video-background-finished"; result.lifetime = .keepAlways; add(result)
         #endif
+    }
+
+    /// The whole live flow on the simulator: the app plays the cat sample as its camera.
+    @MainActor func testSimulatedCameraPhotoAndRecording() throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("Device tests use the real camera")
+        #else
+        let app=XCUIApplication()
+        app.launchArguments=["--no-ads","--simulated-camera"]+korean
+        app.launch()
+        let shutter=app.buttons["shutter"]
+        XCTAssertTrue(shutter.waitForExistence(timeout: 30))
+        expectation(for: NSPredicate(format: "enabled == true"),evaluatedWith: shutter)
+        waitForExpectations(timeout: 20)
+        XCTAssertTrue(app.staticTexts["LIVE"].exists)
+        app.buttons["reset-controls"].tap()
+        shutter.tap()
+        allowPhotos()
+        XCTAssertTrue(app.staticTexts["사진 앱에 저장했어요"].waitForExistence(timeout: 90))
+
+        app.buttons["mode-video"].tap()
+        waitSelected(app.buttons["mode-video"])
+        shutter.tap()
+        expectation(for: NSPredicate(format: "label == '녹화 종료'"),evaluatedWith: shutter)
+        waitForExpectations(timeout: 90)
+        for locked in ["mode-photo","compare","recent-capture","전후면 카메라 전환","앱 정보와 샘플 출처"] {
+            XCTAssertFalse(app.buttons[locked].isEnabled,"\(locked) must be locked while recording")
+        }
+        app.buttons["pattern-crossLarge"].tap()
+        waitSelected(app.buttons["pattern-crossLarge"])
+        let before=dial(in: app).value as? String
+        dragDial(in: app,toRight: false)
+        XCTAssertNotEqual(dial(in: app).value as? String,before)
+        sleep(2)
+        shoot(app,"recording")
+        shutter.tap()
+        XCTAssertTrue(app.staticTexts["동영상을 사진 앱에 저장했어요"].waitForExistence(timeout: 60))
+        XCTAssertEqual(shutter.label,"녹화 시작")
+        app.buttons["recent-capture"].tap()
+        XCTAssertTrue(app.navigationBars["최근 촬영"].waitForExistence(timeout: 10))
+        assertVideoVisible(in: app)
+        app.buttons["닫기"].tap()
+        app.buttons["mode-photo"].tap()
+        app.buttons["reset-controls"].tap()
+        #endif
+    }
+
+    /// Every language, the denied-camera screen and the largest text keep the controls on screen.
+    @MainActor func testLanguagesDeniedCameraAndLargeText() throws {
+        #if !targetEnvironment(simulator)
+        throw XCTSkip("Uses simulated camera states")
+        #else
+        let words=[("ko","쿼드라","설정 열기","앱 정보와 샘플 출처"),("en","Quadra","Open Settings","About and sample credits"),
+                   ("ja","クアドラ","設定を開く","アプリ情報とサンプルの出典")]
+        for (language,quadra,settings,about) in words {
+            let locale=["-AppleLanguages","(\(language))"]
+            let app=XCUIApplication()
+            app.launchArguments=["--no-ads","--simulated-camera"]+locale
+            app.launch()
+            XCTAssertTrue(app.staticTexts["LIVE"].waitForExistence(timeout: 30))
+            app.buttons["reset-controls"].tap()
+            XCTAssertEqual(app.buttons["pattern-quadra"].label,quadra)
+            sleep(1)
+            checkLayout(app); shoot(app,"\(language)-main")
+            app.buttons[about].tap()
+            XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 10))
+            sleep(1); shoot(app,"\(language)-info")
+            app.terminate()
+
+            app.launchArguments=["--no-ads","--camera-denied"]+locale
+            app.launch()
+            XCTAssertTrue(app.buttons[settings].waitForExistence(timeout: 30))
+            XCTAssertFalse(app.buttons["shutter"].isEnabled)
+            shoot(app,"\(language)-denied")
+            app.terminate()
+
+            app.launchArguments=["--no-ads","--simulated-camera","-UIPreferredContentSizeCategoryName","UICTContentSizeCategoryAccessibilityXXXL"]+locale
+            app.launch()
+            XCTAssertTrue(app.staticTexts["LIVE"].waitForExistence(timeout: 30))
+            sleep(1)
+            checkLayout(app); shoot(app,"\(language)-large-text")
+            app.terminate()
+        }
+        #endif
+    }
+
+    @MainActor private func checkLayout(_ app: XCUIApplication) {
+        let screen=app.frame, preview=app.descendants(matching: .any).matching(identifier: "camera-preview").firstMatch.frame
+        XCTAssertGreaterThan(preview.height,screen.height*0.35)
+        for id in ["mode-photo","mode-video","pattern-quadra","pattern-crossLarge","pattern-diamond","compare","shutter","recent-capture","reset-controls"] {
+            let frame=app.buttons[id].frame
+            XCTAssertTrue(screen.contains(frame),"\(id) leaves the screen")
+            XCTAssertFalse(frame.insetBy(dx: 1,dy: 1).intersects(preview),"\(id) covers the preview")
+            XCTAssertGreaterThanOrEqual(min(frame.width,frame.height),43.5,"\(id) is too small to tap")
+        }
+    }
+
+    @MainActor private func allowPhotos() {
+        let allow=XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons
+            .matching(NSPredicate(format: "label IN %@",["Allow","허용"])).firstMatch
+        if allow.waitForExistence(timeout: 15) { allow.tap() } // only on a fresh install
+    }
+
+    @MainActor private func waitSelected(_ button: XCUIElement) {
+        expectation(for: NSPredicate(format: "selected == true"),evaluatedWith: button)
+        waitForExpectations(timeout: 10)
     }
 
     @MainActor private func dial(in app: XCUIApplication) -> XCUIElement {
@@ -154,7 +264,7 @@ final class QuadraUITests: XCTestCase {
                 return lit>102
             }
         }
-        let result=XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: visible,object: nil)],timeout: 10)
+        let result=XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: visible,object: nil)],timeout: 30)
         XCTAssertEqual(result,.completed,"The playback image area is black")
     }
 
@@ -170,7 +280,7 @@ final class QuadraUITests: XCTestCase {
         throw XCTSkip("Requires front and rear cameras on an iPhone")
         #else
         let app = XCUIApplication()
-        app.launchArguments=["--no-ads","--sample"]
+        app.launchArguments=["--no-ads","--sample"]+korean
         app.launch()
         XCTAssertTrue(app.buttons["카메라로 돌아가기"].waitForExistence(timeout: 15))
         app.buttons["카메라로 돌아가기"].tap()
@@ -194,7 +304,7 @@ final class QuadraUITests: XCTestCase {
         throw XCTSkip("Requires the attached physical iPhone")
         #else
         let app=XCUIApplication()
-        app.launchArguments=["--no-ads","--device-validation"]
+        app.launchArguments=["--no-ads","--device-validation"]+korean
         let monitor=addUIInterruptionMonitor(withDescription: "Camera permission") { alert in
             for title in ["Allow","OK","허용","확인"] {
                 if alert.buttons[title].exists { alert.buttons[title].tap(); return true }
@@ -224,7 +334,7 @@ final class QuadraUITests: XCTestCase {
 
     @MainActor func testSampleControlsAndCapture() throws {
         let app = XCUIApplication()
-        app.launchArguments=["--no-ads","--sample"]
+        app.launchArguments=["--no-ads","--sample"]+korean
         app.launch()
         XCTAssertTrue(app.buttons["shutter"].waitForExistence(timeout: 15))
         let control=dial(in: app)
@@ -246,9 +356,11 @@ final class QuadraUITests: XCTestCase {
             XCTAssertEqual(preview.frame,initialPreviewFrame,"Choosing a control moved the preview")
         }
         // Coupled thickness/relief endpoint stays valid without an error popup.
-        app.buttons["control-thickness"].tap()
-        dragDial(in: app,toRight: false)
-        XCTAssertFalse(app.alerts.firstMatch.exists)
+        for (key,toRight) in [("thickness",true),("relief",false)] {
+            app.buttons["control-\(key)"].tap()
+            for _ in 0..<3 { dragDial(in: app,toRight: toRight) }
+            XCTAssertFalse(app.alerts.firstMatch.exists)
+        }
         app.buttons["reset-controls"].tap()
         app.buttons["control-relief"].tap()
         let controls=XCTAttachment(screenshot: app.screenshot())
@@ -257,17 +369,9 @@ final class QuadraUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["ORIGINAL"].exists)
         app.buttons["compare"].tap()
         XCTAssertTrue(app.staticTexts["YURI"].exists)
-        let monitor = addUIInterruptionMonitor(withDescription: "Photos permission") { alert in
-            for title in ["Allow Adding Photos", "Allow Access to Add Photos", "Allow", "사진 추가 허용", "허용"] {
-                if alert.buttons[title].exists { alert.buttons[title].tap(); return true }
-            }
-            return false
-        }
         app.buttons["shutter"].tap()
-        sleep(3)
-        app.tap()
+        allowPhotos()
         XCTAssertTrue(app.staticTexts["사진 앱에 저장했어요"].waitForExistence(timeout: 30))
-        removeUIInterruptionMonitor(monitor)
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = "quadra-sample-camera"
         attachment.lifetime = .keepAlways
@@ -278,7 +382,7 @@ final class QuadraUITests: XCTestCase {
     // hardware and permission dialogs; each stop is attached as store-N-<name>.
     @MainActor func testAppStoreScreenshots() throws {
         let app=XCUIApplication()
-        app.launchArguments=["--no-ads","--sample"]
+        app.launchArguments=["--no-ads","--sample"]+korean
         app.launch()
         XCTAssertTrue(app.buttons["reset-controls"].waitForExistence(timeout: 30))
         app.buttons["reset-controls"].tap()

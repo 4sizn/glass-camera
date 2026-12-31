@@ -1,2 +1,5 @@
 "CFBundleDisplayName" = "ガラスカメラ";
+"NSCameraUsageDescription" = "カメラの映像を模様ガラス越しに表示し、写真と動画を撮影します。";
+"NSMicrophoneUsageDescription" = "動画を録画するときに、周囲の音も一緒に録音します。";
+"NSPhotoLibraryAddUsageDescription" = "撮影した写真と動画を写真ライブラリに保存します。";
 "NSUserTrackingUsageDescription" = "より関心に合った広告を表示するために使用します。許可しなくてもすべての機能を使えます。";

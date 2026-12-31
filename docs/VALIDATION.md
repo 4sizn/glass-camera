@@ -1,4 +1,4 @@
-# Validation record — 2026-09-21
+# Validation record — from 2026-09-21
 
 Status: **working iOS prototype; reference visual acceptance is still open.**
 
@@ -116,3 +116,22 @@ The pattern row occupies its own space below the preview. Selecting a pattern re
 - `artifacts/pattern-video-check.txt`: all three patterns were recorded in one 3 s, 90-frame H.264 clip. Decoded video versus the same still renderer has normalized RGB mean error of 0.00334 / 0.00332 / 0.00373 for Quadra / Cross Large / Diamond. Pitch changes also carry through the recording, and writer restart/empty cleanup still pass.
 - `artifacts/pattern-cross-large-quadra.png` and `artifacts/pattern-diamond-quadra.png`: same 447×447 user Chihuahua input rendered with the two added patterns, visually inspected.
 - `artifacts/PatternsDeviceTests.xcresult`: all three selected tests pass on the connected iPhone 15 Pro. Both patterns are selectable below the preview without shifting its bounds; dial settings survive pattern switches; both save photos; Diamond survives relaunch; reset restores Quadra. Existing four-dial/original-comparison/photo checks pass. Switching Cross Large → Diamond while recording, Photos insertion, visible first video playback and reopening also pass. Screenshots are in `artifacts/pattern-device-attachments/`.
+
+## Viewfinder redesign, three languages and lighter processing (2026-12-31)
+
+The camera screen is a full viewfinder: a larger preview, glass buttons with real renders, and one sliding scale for all seven controls instead of the semicircular dial. Text, permission prompts and accessibility labels exist in Korean, English and Japanese. The optical model is unchanged (`rolled-plate-v3`, same default material hash).
+
+All checks below ran on simulators (iOS 26.5) and a shared, busy M2 Pro Mac. **No physical iPhone was used**, so camera, microphone, ads and thermal behavior of this version are unverified on hardware.
+
+- Still output: 12 cases (three patterns on the 12 MP cat photo, edited settings, the square dog photo, original, diagnostic and lighting modes) are byte-identical before and after the renderer change.
+- `OpticsCheck`, `RenderCheck` and `VideoCheck` pass. Video versus still RGB error: 0.0033 / 0.0032 / 0.0037 for Quadra / Cross Large / Diamond.
+- Peak memory for three 12 MP stills in a row (macOS harness): 675–677 MB before, 543–545 MB after.
+- Shader compilation happens once per launch instead of once per still or recording.
+- The preview draws only when the frame, glass or size changes. The material hash is no longer computed per frame.
+- The shutter unlocks when the file is complete on the device, before the Photos insertion. `quality` photo prioritization is unchanged.
+- Bundled cat photo: 6000×4000 (5.0 MB) to 3000×2000 (0.7 MB). Saving the cat *sample* now gives 1500×2000; users' photos are unaffected.
+- Unsigned Release app: about 12 MB before, 8.2 MB after.
+- UI tests cover iPhone SE (3rd generation), iPhone 17 Pro and iPhone 17 Pro Max: three languages, denied camera, largest text, and photo plus video capture from a simulated camera (`--simulated-camera`). The four tests that need a real camera are skipped on simulators.
+- `Tools/check_strings.py`: 92 strings translated. English and Japanese have not had a native review.
+
+Not adopted: faster photo prioritization and overlapping captures (they can change image quality and need a device), a precompiled Metal library (the Metal toolchain is not installed on the build Mac), and one shared render for preview and recording (needs device timing).
